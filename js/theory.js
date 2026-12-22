@@ -1,3 +1,4 @@
+window.T = window.T || {};
 /* Tono y Capo — motor de teoría musical para guitarra.
    Acordes, tonalidades, capo, digitaciones, rearmonización y modulación. */
 (function () {

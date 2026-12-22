@@ -152,39 +152,69 @@ function unpackInvite(p, known) {
 }
 const encode2 = async p => (await encode(p)).replace('TYC1.', 'TYC2.');
 const encode = async o => 'TYC1.' + b64(await pipe(new TextEncoder().encode(JSON.stringify(o)), new CompressionStream('deflate-raw')));
-async function decode(text) {
-  const m = /TYC[12]\.([\w-]{40,})/.exec(text || ''); if (!m) return null;
-  return JSON.parse(new TextDecoder().decode(await pipe(un64(m[1]), new DecompressionStream('deflate-raw'))));
+// Descomprime con tope: un enlace corto puede esconder gigabytes ("bomba" de compresión)
+const MAX_CODE = 400000, MAX_OUT = 6e6;
+async function inflate(u8) {
+  const rd = new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), parts = []; let n = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; n += value.length; if (n > MAX_OUT) { rd.cancel().catch(() => {}); throw new Error('demasiado grande'); } parts.push(value); }
+  const out = new Uint8Array(n); let p = 0; parts.forEach(x => { out.set(x, p); p += x.length; }); return out;
 }
-const str = (x, n) => typeof x === 'string' ? x.slice(0, n) : '';
+async function decode(text) {
+  const m = /TYC[12]\.([\w-]{40,})/.exec(text || ''); if (!m || m[1].length > MAX_CODE) return null;
+  return JSON.parse(new TextDecoder().decode(await inflate(un64(m[1]))));
+}
+/* Solo es un enlace de invitación si coincide entero: https, el sitio exacto, un estilo conocido y nada más. Devuelve el código o null. */
+function linkCode(url, host) {
+  const u = String(url || '').trim(), m = /^https:\/\/([a-z0-9.-]+)\/i\/(?:madera|noche|alba)\/#(TYC2\.[\w-]{40,60000})$/.exec(u) || /^tonoycapo:\/\/(i)\/(TYC2\.[\w-]{40,60000})$/.exec(u);
+  return m && (m[1] === 'i' ? u.startsWith('tonoycapo:') : !!host && m[1] === host) ? m[2] : null;
+}
+// Sin caracteres de control ni los que invierten la dirección del texto (sirven para disfrazar nombres)
+const str = (x, n) => typeof x === 'string' ? x.slice(0, n).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, '') : '';
+const line = (x, n) => str(x, n).replace(/\s+/g, ' ').trim();
 const KEY = /^[A-G][#b]?m?$/, key = (k, d) => KEY.test(k) ? k : d;
 const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
-/* Un archivo que llega de fuera no es de fiar: solo pasan los campos conocidos, con su forma y tamaño. */
-function readInvite(d) {
-  if (!d || d.app !== 'tono-y-capo' || d.kind !== 'servicio' || !d.set || !Array.isArray(d.set.items) || !Array.isArray(d.songs)) return null;
-  const chord = c => { const s = str(c, 24); return s && T.parseChord(s) ? s : null; }, num = (x, a, b, z) => Number.isFinite(+x) ? Math.max(a, Math.min(b, Math.round(+x))) : z;
-  const id = x => /^[\w~.-]{1,120}$/.test(x) && x !== '__proto__' ? x : null, songs = new Map();
-  d.songs.slice(0, 80).forEach(s => {
-    if (!s || !id(s.id) || !str(s.text, 60000).trim()) return;
-    const o = { id: s.id, title: str(s.title, 120) || 'Sin título', artist: str(s.artist, 120), key: key(s.key, 'C'), text: str(s.text, 60000) };
-    if (s.tempo) o.tempo = { bpm: num(s.tempo.bpm, 30, 260, 0), beats: [2, 3, 4, 6].includes(+s.tempo.beats) ? +s.tempo.beats : 4 };
-    if (s.rh && s.rh.m && typeof s.rh.m === 'object') {
-      const m = {}; Object.keys(s.rh.m).slice(0, 600).forEach(n => { const r = s.rh.m[n]; if (!/^\d{1,4}$/.test(n) || !r || !Array.isArray(r.to)) return;
-        const to = r.to.slice(0, 4).filter(x => Array.isArray(x) && Number.isInteger(x[0]) && typeof x[1] === 'string' && x[1].length < 14 && (x[2] == null || Number.isInteger(x[2]))).map(x => [T.mod(x[0]), x[1], x[2] == null ? null : T.mod(x[2])]).filter(x => { try { return !!T.quality(x[1]); } catch (e) { return false; } });
-        if (to.length) m[n] = { o: str(r.o, 24), to, t: /^[a-z]{1,12}$/i.test(r.t) ? r.t : 'color', man: 1 }; });
-      if (Object.keys(m).length) o.rh = { style: /^[a-z]{1,12}$/.test(s.rh.style) ? s.rh.style : null, lvl: num(s.rh.lvl, 1, 3, 2), m };
-    }
-    songs.set(o.id, o);
-  });
-  const items = d.set.items.slice(0, 60).filter(it => it && songs.has(it.songId)).map(it => {
-    const o = { songId: it.songId, key: key(it.key, songs.get(it.songId).key), capo: 0 };
-    if (Array.isArray(it.map)) { const m = it.map.slice(0, 60).filter(x => x && Number.isInteger(x.s) && x.s >= 0 && x.s < 500).map(x => ({ l: str(x.l, 24), s: x.s, x: num(x.x, 1, 9, 1) })); if (m.length) o.map = m; }
-    if (key(it.endKey)) o.endKey = it.endKey; if (chord(it.endChord)) o.endChord = it.endChord;
-    if (it.trans && Array.isArray(it.trans.chords)) { const ch = it.trans.chords.slice(0, 16).map(chord).filter(Boolean); if (ch.length) o.trans = { name: str(it.trans.name, 60), feel: str(it.trans.feel, 40), chords: ch }; }
+/* Lo que llega de fuera (enlace, tarjeta, archivo, respaldo) no es de fiar: solo pasan los campos conocidos, con su forma y tamaño. */
+const chord = c => { const s = line(c, 24); return s && T.parseChord(s) ? s : null; };
+const num = (x, a, b, z) => Number.isFinite(+x) ? Math.max(a, Math.min(b, Math.round(+x))) : z;
+const id = x => typeof x === 'string' && /^[\w~.-]{1,120}$/.test(x) && !(x in {}) ? x : null; // fuera __proto__, constructor…
+const TEXT_MAX = 30000;
+function cleanSong(s) {
+  if (!s || typeof s !== 'object' || !id(s.id)) return null; const text = str(s.text, TEXT_MAX).split('\n').slice(0, 1500).map(l => l.slice(0, 400)).join('\n'); if (!text.trim()) return null;
+  return { id: s.id, title: line(s.title, 120) || 'Sin título', artist: line(s.artist, 120), key: key(s.key, 'C'), text };
+}
+const cleanTempo = t => t && typeof t === 'object' && +t.bpm > 0 ? { bpm: num(t.bpm, 30, 260, 72), beats: [2, 3, 4, 6].includes(+t.beats) ? +t.beats : 4 } : null;
+function cleanRh(r0) {
+  if (!r0 || !r0.m || typeof r0.m !== 'object') return null; const m = {};
+  Object.keys(r0.m).slice(0, 600).forEach(n => { const r = r0.m[n]; if (!/^\d{1,4}$/.test(n) || !r || !Array.isArray(r.to)) return;
+    const to = r.to.slice(0, 4).filter(x => Array.isArray(x) && Number.isInteger(x[0]) && typeof x[1] === 'string' && x[1].length < 14 && (x[2] == null || Number.isInteger(x[2]))).map(x => [T.mod(x[0]), x[1], x[2] == null ? null : T.mod(x[2])]).filter(x => { try { return !!T.quality(x[1]) && !/[<>&"'\s]/.test(x[1]); } catch (e) { return false; } });
+    if (to.length) m[n] = { o: line(r.o, 24), to, t: T.H && Object.hasOwn(T.H.TECH, r.t) ? r.t : 'color', ...(r.man ? { man: 1 } : {}) }; });
+  return Object.keys(m).length ? { style: /^[a-z]{1,12}$/.test(r0.style) ? r0.style : null, lvl: num(r0.lvl, 1, 3, 2), ...(r0.off === true ? { off: true } : {}), m } : null;
+}
+// has(id) → tono de la canción, o null si no existe
+function cleanItems(a, keyOf, capo) {
+  return a.slice(0, 60).filter(it => it && typeof it === 'object' && id(it.songId) && keyOf(it.songId)).map(it => {
+    const o = { songId: it.songId, key: key(it.key, keyOf(it.songId)), capo: capo ? num(it.capo, 0, 11, 0) : 0 };
+    if (Array.isArray(it.map)) { const m = it.map.slice(0, 60).filter(x => x && Number.isInteger(x.s) && x.s >= 0 && x.s < 500).map(x => ({ l: line(x.l, 24), s: x.s, x: num(x.x, 1, 9, 1) })); if (m.length) o.map = m; }
+    if (key(it.endKey)) o.endKey = it.endKey; if (chord(it.endChord)) o.endChord = chord(it.endChord);
+    if (it.trans && Array.isArray(it.trans.chords)) { const ch = it.trans.chords.slice(0, 16).map(chord).filter(Boolean); if (ch.length) o.trans = { name: line(it.trans.name, 60), feel: line(it.trans.feel, 40), chords: ch }; }
     return o;
   });
-  if (!items.length) return null;
-  return { from: str(d.from, 60), look: /^[a-z]{1,12}$/.test(d.look) ? d.look : '', set: { id: id(d.set.id) || 'inv' + hash(JSON.stringify(items)), name: str(d.set.name, 80) || 'Servicio', date: /^\d{4}-\d{2}-\d{2}$/.test(d.set.date) && !isNaN(new Date(d.set.date)) ? d.set.date : null, time: /^([01]\d|2[0-3]):[0-5]\d$/.test(d.set.time) ? d.set.time : '', note: str(d.set.note, 240), items }, songs };
 }
-T.S = { split, index, classify, write, NAMES, TYPES, clean, fromUrl, encode, encode2, decode, sig, packInvite, unpackInvite, readInvite, hash, norm };
+const cleanDate = d => typeof d === 'string' && /^20\d{2}-\d{2}-\d{2}$/.test(d) && !isNaN(new Date(d)) ? d : null;
+const cleanSet = (s, items) => ({ id: id(s.id) || 'inv' + hash(JSON.stringify(items)), name: line(s.name, 80) || 'Servicio', date: cleanDate(s.date), time: /^([01]\d|2[0-3]):[0-5]\d$/.test(s.time) ? s.time : '', note: str(s.note, 240), items });
+function readInvite(d) {
+  if (!d || d.app !== 'tono-y-capo' || d.kind !== 'servicio' || !d.set || !Array.isArray(d.set.items) || !Array.isArray(d.songs)) return null;
+  const songs = new Map();
+  d.songs.slice(0, 80).forEach(s => { const o = cleanSong(s); if (!o) return; const t = cleanTempo(s.tempo), r = cleanRh(s.rh); if (t) o.tempo = t; if (r) { Object.values(r.m).forEach(x => { x.man = 1; }); delete r.off; o.rh = r; } songs.set(o.id, o); });
+  const items = cleanItems(d.set.items, x => songs.has(x) ? songs.get(x).key : null); if (!items.length) return null;
+  return { from: line(d.from, 60), look: ['madera', 'noche', 'alba'].includes(d.look) ? d.look : '', set: cleanSet(d.set, items), songs };
+}
+// Respaldo completo: mismas reglas, con el capo y la vista de cada canción
+function readBackup(d, keyOf) {
+  if (!d || !Array.isArray(d.songs)) return null; const songs = [], keys = new Map(), pick = (o, f) => { const r = {}; if (o && typeof o === 'object') Object.keys(o).slice(0, 5000).forEach(k => { const v = id(k) && f(o[k]); if (v) r[k] = v; }); return r; };
+  d.songs.slice(0, 5000).forEach(s => { const o = cleanSong(s); if (!o) return; if (s.view && typeof s.view === 'object') o.view = { key: key(s.view.key, o.key), capo: num(s.view.capo, 0, 11, 0) }; songs.push(o); keys.set(o.id, o.key); });
+  const sets = (Array.isArray(d.sets) ? d.sets : []).slice(0, 1000).filter(s => s && Array.isArray(s.items)).map(s => { const x = cleanSet(s, cleanItems(s.items, i => keys.get(i) || keyOf(i), true)); if (s.recv) x.recv = 1; return x; });
+  return { songs, sets, tempo: pick(d.tempo, cleanTempo), rh: pick(d.rh, cleanRh), favs: pick(d.favs, v => v ? v === true ? true : 1 : null), res: Array.isArray(d.res) ? d.res : [] };
+}
+T.S = { split, index, classify, write, NAMES, TYPES, clean, fromUrl, encode, encode2, decode, sig, packInvite, unpackInvite, linkCode, readInvite, readBackup, line, hash, norm };
 })();
