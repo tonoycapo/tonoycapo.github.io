@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.tonoycapo",
+      "sha256_cert_fingerprints": [
+        "B2:95:A2:F8:1B:FE:0A:7E:06:95:CB:CC:60:61:DF:B9:95:1A:4B:9E:9C:17:D3:7E:6C:BC:77:C4:0C:61:98:F1"
+      ]
+    }
+  }
+]
