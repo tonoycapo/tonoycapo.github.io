@@ -44,7 +44,8 @@ async function card(d) {
     y -= 28; set(F(600, 42, 'Inter'), L.ink); tx(fit(c, d.when, W - P * 2), P, y); y = hero; if (d.hero) return hero;
     if (!dry) { c.fillStyle = L.bg; c.fillRect(0, hero, W, cv.height - hero); }
     if (d.note) { set(F(400, 38, 'Inter'), L.ink); const ls = wrap(c, d.note, W - P * 2, 6); y += 76; ls.forEach(t => { tx(t, P, y); y += 54; }); y -= 40; }
-    y += 84; set(F(700, 40), L.ink); tx(d.rows.length === 1 ? 'Una canción' : d.rows.length + ' canciones', P, y); y += 30;
+    y += 84; set(F(700, 40), L.ink); const cnt = d.count || d.rows.length; tx(cnt === 1 ? 'Una canción' : cnt + ' canciones', P, y); y += 30;
+    if (d.count) { set(F(400, 36, 'Inter'), L.mut); wrap(c, 'Ábrela en Tono y Capo para ver la lista, los tonos y las transiciones.', W - P * 2, 3).forEach(t => { y += 50; tx(t, P, y); }); }
     d.rows.forEach((r, i) => {
       set(F(700, 40), L.key); const kw = Math.max(100, c.measureText(r.key).width + 48), kx = W - P - kw + 4, tw = kx - P - 76 - 28;
       set(F(600, 29, 'Inter'), L.mut); const od = r.order ? wrap(c, r.order, tw, 4) : [], h = 112 + (r.artist ? 40 : 0) + (od.length ? od.length * 40 + 12 : 0);

@@ -165,7 +165,7 @@ async function decode(text) {
 }
 /* Solo es un enlace de invitación si coincide entero: https, el sitio exacto, un estilo conocido y nada más. Devuelve el código o null. */
 function linkCode(url, host) {
-  const u = String(url || '').trim(), m = /^https:\/\/([a-z0-9.-]+)\/i\/(?:madera|noche|alba)\/#(TYC2\.[\w-]{40,60000})$/.exec(u) || /^tonoycapo:\/\/(i)\/(TYC2\.[\w-]{40,60000})$/.exec(u);
+  const u = String(url || '').trim(), m = /^https:\/\/([a-z0-9.-]+)\/i\/(?:madera|noche|alba)\/#(TYC[23]\.[\w-]{24,60000})$/.exec(u) || /^tonoycapo:\/\/(i)\/(TYC[23]\.[\w-]{24,60000})$/.exec(u);
   return m && (m[1] === 'i' ? u.startsWith('tonoycapo:') : !!host && m[1] === host) ? m[2] : null;
 }
 // Sin caracteres de control ni los que invierten la dirección del texto (sirven para disfrazar nombres)
@@ -216,5 +216,5 @@ function readBackup(d, keyOf) {
   const sets = (Array.isArray(d.sets) ? d.sets : []).slice(0, 1000).filter(s => s && Array.isArray(s.items)).map(s => { const x = cleanSet(s, cleanItems(s.items, i => keys.get(i) || keyOf(i), true)); if (s.recv) x.recv = 1; return x; });
   return { songs, sets, tempo: pick(d.tempo, cleanTempo), rh: pick(d.rh, cleanRh), favs: pick(d.favs, v => v ? v === true ? true : 1 : null), res: Array.isArray(d.res) ? d.res : [] };
 }
-T.S = { split, index, classify, write, NAMES, TYPES, clean, fromUrl, encode, encode2, decode, sig, packInvite, unpackInvite, linkCode, readInvite, readBackup, line, hash, norm };
+T.S = { split, index, classify, write, NAMES, TYPES, clean, fromUrl, encode, encode2, decode, sig, b64, un64, packInvite, unpackInvite, linkCode, readInvite, readBackup, line, hash, norm };
 })();
