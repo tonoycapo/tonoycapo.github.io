@@ -1,5 +1,5 @@
 /* Tarjeta de invitación: se dibuja en un lienzo y se guarda como PDF de una página,
-   con el servicio completo dentro para que Tono y Capo lo importe. */
+   con el servicio completo dentro para que Resuena lo importe. */
 (function () {
 'use strict';
 const T = window.T;
@@ -45,7 +45,7 @@ async function card(d) {
     if (!dry) { c.fillStyle = L.bg; c.fillRect(0, hero, W, cv.height - hero); }
     if (d.note) { set(F(400, 38, 'Inter'), L.ink); const ls = wrap(c, d.note, W - P * 2, 6); y += 76; ls.forEach(t => { tx(t, P, y); y += 54; }); y -= 40; }
     y += 84; set(F(700, 40), L.ink); const cnt = d.count || d.rows.length; tx(cnt === 1 ? 'Una canción' : cnt + ' canciones', P, y); y += 30;
-    if (d.count) { set(F(400, 36, 'Inter'), L.mut); wrap(c, 'Ábrela en Tono y Capo para ver la lista, los tonos y las transiciones.', W - P * 2, 3).forEach(t => { y += 50; tx(t, P, y); }); }
+    if (d.count) { set(F(400, 36, 'Inter'), L.mut); wrap(c, 'Ábrela en Resuena para ver la lista, los tonos y las transiciones.', W - P * 2, 3).forEach(t => { y += 50; tx(t, P, y); }); }
     d.rows.forEach((r, i) => {
       set(F(700, 40), L.key); const kw = Math.max(100, c.measureText(r.key).width + 48), kx = W - P - kw + 4, tw = kx - P - 76 - 28;
       set(F(600, 29, 'Inter'), L.mut); const od = r.order ? wrap(c, r.order, tw, 4) : [], h = 112 + (r.artist ? 40 : 0) + (od.length ? od.length * 40 + 12 : 0);
@@ -59,12 +59,12 @@ async function card(d) {
       y += h;
       if (r.trans) { set(F(600, 30, 'Inter'), L.acc); y += 48; if (!dry) { c.strokeStyle = L.line; c.lineWidth = 5; c.beginPath(); c.moveTo(P + 18, y - 42); c.lineTo(P + 18, y + 16); c.stroke(); } tx(fit(c, r.trans, W - P * 2 - 76), P + 76, y); y += 26; } else y += 18;
     });
-    if (d.plain) { y += 60; set(F(700, 32), L.mut); c.textAlign = 'center'; tx('Tono y Capo', W / 2, y); return y + 52; }
-    y += 50; const st = ['Toca este archivo en WhatsApp y elige Tono y Capo.', 'Di si tocas guitarra o bajo. Queda todo listo.'], alt = '¿Se abrió como documento? Toca Compartir y elige Tono y Capo.', bh = 296;
+    if (d.plain) { y += 60; set(F(700, 32), L.mut); c.textAlign = 'center'; tx('Resuena', W / 2, y); return y + 52; }
+    y += 50; const st = ['Toca este archivo en WhatsApp y elige Resuena.', 'Di si tocas guitarra o bajo. Queda todo listo.'], alt = '¿Se abrió como documento? Toca Compartir y elige Resuena.', bh = 296;
     if (!dry) { c.strokeStyle = L.key; c.lineWidth = 4; rr(c, P - 24, y, W - P * 2 + 48, bh, 28); c.stroke(); }
     set(F(700, 38), L.ink); tx('Para recibirla en tu app', P + 8, y + 64); st.forEach((t, i) => { set(F(700, 34), L.key); tx(String(i + 1), P + 8, y + 128 + i * 54); set(F(400, 33, 'Inter'), L.ink); tx(t, P + 52, y + 128 + i * 54); });
     set(F(400, 28, 'Inter'), L.mut); tx(alt, P + 8, y + 252); y += bh + 74;
-    set(F(700, 32), L.mut); c.textAlign = 'center'; tx('Tono y Capo', W / 2, y); return y + 52;
+    set(F(700, 32), L.mut); c.textAlign = 'center'; tx('Resuena', W / 2, y); return y + 52;
   };
   cv.width = W; cv.height = 10; cv.height = Math.ceil(paint(true)); paint(false); return cv;
 }
@@ -77,7 +77,7 @@ async function og(look) {
   const t = (f, col, s, x, y) => { c.font = f; c.fillStyle = col; c.fillText(s, x, y); };
   t(F(800, 104), L.ink, 'Te invitaron', 76, 372); t(F(800, 104), L.ink, 'a tocar', 76, 480);
   c.font = F(700, 38); const s = 'Abrir invitación', w = c.measureText(s).width + 76; c.fillStyle = L.key; rr(c, 1124 - w, 412, w, 84, 26); c.fill(); t(F(700, 38), L.keyInk, s, 1124 - w + 38, 467);
-  t(F(600, 34, 'Inter'), L.acc, 'Tono y Capo: canciones, tonos y transiciones listos', 78, 562); return cv;
+  t(F(600, 34, 'Inter'), L.acc, 'Resuena: canciones, tonos y transiciones listos', 78, 562); return cv;
 }
 const bin = s => { const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255; return u; };
 const ascii = o => JSON.stringify(o).replace(/[\u007f-\uffff]/g, x => '\\u' + x.charCodeAt(0).toString(16).padStart(4, '0'));
